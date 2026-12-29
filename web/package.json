@@ -1,0 +1,13 @@
+{
+  "name": "india-journey-3d",
+  "version": "1.0.0",
+  "description": "Cinematic 3D travel-map video renderer: three.js, headless Chrome and ffmpeg",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "timing": "node export_timing.mjs",
+    "still": "node capture.mjs stills ../out/still.jpg 370 0.5 1",
+    "preview": "node capture.mjs movie ../out/preview.mp4 0 4680 2 0.4 1"
+  },
+  "dependencies": { "puppeteer-core": "^26.3.0", "three": "^0.188.0", "ws": "^8.18.0" }
+}

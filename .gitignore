@@ -1,0 +1,9 @@
+node_modules/
+data/
+out/
+layers/
+audio/
+preview/
+__pycache__/
+*.mov
+*.wav
