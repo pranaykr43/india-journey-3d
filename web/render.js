@@ -153,7 +153,7 @@ function setup(f, jx = 0, jy = 0) {
   const mode = f >= J.END ? J.legs.at(-1).mode : l.mode, prev = J.legs[li - 1]?.mode, next = J.legs[li + 1]?.mode;
   let sc = 1; if (f < J.INTRO) sc = back((f - 96) / 20); else if (f >= J.END) sc = 1 - smooth(J.END + 8, J.END + 40, f); else { if (prev && prev !== mode) sc = back((f - l.f0) / 15); if (next && next !== mode) sc *= 1 - smooth(l.f1 - 7, l.f1, f); }
   if (l.mode === 'flight' && f >= J.INTRO && f < J.END) sc *= .62 + .38 * Math.min(1, Math.sin(Math.PI * st.s) * 1.9);
-  const arc = J.arcH(l, st.s), size = vsize[mode] * W * sc, gv = vehicles[mode], h = lerp(hdg[fi], hdg[fi + 1], f - fi), hr = (hdg[Math.min(fi + 3, n1 - 1)] - hdg[Math.max(fi - 3, 0)]) / 6;
+  const arc = J.arcH(l, st.s), size = vsize[mode] * W * sc * J.at(J.cam.v, f), gv = vehicles[mode], h = lerp(hdg[fi], hdg[fi + 1], f - fi), hr = (hdg[Math.min(fi + 3, n1 - 1)] - hdg[Math.max(fi - 3, 0)]) / 6;
   st.vp = null;
   if (size > W * .003) gv.forEach((o, i) => {
     let p = J.along(l, st.s), hh = h, z = g + arc; if (mode === 'train') { const ds = (i + .5) * size * 1.045 / l.len, w = size / l.len, sm = q => { let X = 0, Y = 0, k = 0; for (let j = -4; j <= 4; j++) { const g = Math.exp(-j * j / 6), v = J.along(l, q + j * w * .5); X += v[0] * g; Y += v[1] * g; k += g; } return [X / k, Y / k]; }; p = sm(st.s - ds); const a = sm(st.s - ds + w * .4), b = sm(st.s - ds - w * .4); hh = Math.atan2(a[0] - b[0], a[1] - b[1]); if (st.s - ds < -size * .5 / l.len) return; }

@@ -14,6 +14,7 @@ Real satellite imagery and real terrain heights are rendered in 3D with three.js
 
 - **Real 3D Earth**: Sentinel-2 imagery over real elevation, with sea depth colours, haze and city lights at night
 - **Six vehicles** modelled in code: bus, train, plane, ship, car and motorbike, with shadows
+- **Dynamic zoom**: short trips stay close and detailed, long trips pull back to show the map of India
 - **Smooth camera** that follows each leg, with motion blur from several sub-frames per frame
 - **Cut to the beat**: at 120 BPM and 60 fps, one beat is exactly 30 frames, and every arrival lands on a beat
 - **Original music and sound effects**, synthesised in Python with no samples
@@ -68,7 +69,9 @@ cd ../scripts
 python make_audio.py     # writes the music and sound effects to audio/
 ```
 
-This writes ProRes clips to `layers/`. ProRes 4444 with transparency is used for everything except the Earth. The last number is the amount of motion blur (sub-frames per frame). Rendering took about 35 minutes on the machine above, with two halves of the film running side by side. If it stops, run the same command again: finished clips are skipped.
+Then run `python check_layers.py` to check that every clip is complete.
+
+The render writes ProRes clips to `layers/`. ProRes 4444 with transparency is used for everything except the Earth. The last number is the amount of motion blur (sub-frames per frame). Rendering took about 35 minutes on the machine above, with two halves of the film running side by side. If it stops, run the same command again: finished clips are skipped.
 
 Stack the clips in your editor in this order, bottom to top: earth, route, clouds, vehicle, fx, labels, hud. `data/segments.json` lists the start and end frame of every clip.
 
@@ -84,6 +87,19 @@ Edit [`web/journey.js`](web/journey.js):
 
 The titles show a short line under each city, and the opening and closing titles are written for this film; change those in [`web/type.js`](web/type.js). For places outside India, also change the map regions in [`scripts/regions.py`](scripts/regions.py) and download the tiles again.
 
+## Change the zoom
+
+The camera picks its distance from the length of each trip: close under 100 km, the wide map over 500 km, and a blend in between. To move those limits, change `smooth(100, 500, l.d)` in [`web/journey.js`](web/journey.js).
+
+For the same style on every trip, set `ZOOM` before any render command, from `0` (closest) to `5` (widest):
+
+```bash
+ZOOM=2 npm run still                      # macOS, Linux, Git Bash
+$env:ZOOM=2; npm run still                # Windows PowerShell
+```
+
+`node scripts/zoom_table.mjs` prints how many km wide the view is on every trip.
+
 ## How it works
 
 | File | Job |
@@ -97,6 +113,8 @@ The titles show a short line under each city, and the opening and closing titles
 | `scripts/fetch_*.py`, `build_tex.py` | map data download and texture building |
 | `scripts/make_audio.py` | music and sound design |
 | `scripts/check_clip.py` | finds black, repeated and jumping frames |
+| `scripts/check_layers.py` | checks every rendered layer clip |
+| `scripts/zoom_table.mjs` | prints the camera distance for every trip |
 
 ## Licence and credits
 

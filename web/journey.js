@@ -133,6 +133,14 @@ function gauss(a, sig) {
   const n = a.length, o = new Float64Array(n);
   for (let i = 0; i < n; i++) { let v = 0; for (let j = -r; j <= r; j++) v += k[j + r] * a[clamp(i + j, 0, n - 1)]; o[i] = v / s; } return o;
 }
+// zoom-out while travelling: [gain, evening-out]. Level 0 = first film, 1-5 = the same widening for every trip,
+// 6 = dynamic: short trips stay close like level 0, long trips open up to the wide map of level 5, in between by distance
+export const ZOOMS = [[1, 0], [1.25, .12], [1.45, .22], [1.7, .32], [2, .45], [2.2, .6], [2.2, .6]];
+const ZL = +((globalThis.location ? new URLSearchParams(location.search).get('zoom') : globalThis.process?.env.ZOOM) ?? 6), [ZG, ZQ] = ZOOMS[ZL];
+const wideK = l => ZL === 6 ? smooth(100, 500, l.d) : 1;                    // 0 = close, 1 = wide map
+const cityK = i => { const a = wideK(legs[i]), b = wideK(legs[Math.min(i + 1, legs.length - 1)]); return Math.min(a, b) + .3 * Math.abs(a - b); };
+const widen = (w, k) => w * (ZG * (1000 / w) ** ZQ) ** k;
+const VS = [1, 1, 1, 1, .8, .7, .7][ZL];                                    // smaller vehicles in the widest views
 const n1 = FRAMES + 2, raw = () => new Float64Array(n1);
 const wl = l => l.d < 3 ? 7 : clamp(0.62 * l.d, 46, 980);
 const wc = i => {                                                    // width at city after leg i
@@ -140,20 +148,21 @@ const wc = i => {                                                    // width at
   return Math.min(a, b) < 10 ? 12 : clamp(0.55 * Math.sqrt(a * b), 44, 250);
 };
 export const cam = (() => {
-  const X = raw(), Y = raw(), W = raw(), B = raw(), Pt = raw(), HX = raw(), HY = raw();
+  const X = raw(), Y = raw(), W = raw(), B = raw(), Pt = raw(), HX = raw(), HY = raw(), Vs = raw();
   const fin = proj([82.3, 14.9]);
   for (let f = 0; f < n1; f++) {
     const i = legAt(f), l = legs[i], t = clamp((f - l.f0) / (l.f1 - l.f0), 0, 1), s = f < INTRO ? 0 : prog(t), p = along(l, s);
     const q = along(l, clamp(s + 0.01, 0.01, 1)), q0 = along(l, clamp(s + 0.01, 0.01, 1) - 0.01), hd = Math.atan2(q[0] - q0[0], q[1] - q0[1]);
     X[f] = p[0]; Y[f] = p[1]; HX[f] = Math.sin(hd); HY[f] = Math.cos(hd);
     const w0 = i ? wc(i - 1) : 120, w1 = wc(i), wm = Math.max(wl(l), w0, w1 * 0.9), b = Math.sin(Math.PI * t) ** 1.2;
-    W[f] = Math.log(lerp(lerp(w0, w1, smoother(t)), wm, b));
+    const k = wideK(l), z0 = widen(w0, i ? cityK(i - 1) : k), z1 = widen(w1, cityK(i)), zm = Math.max(widen(wl(l), k), z0, z1 * 0.9);
+    W[f] = Math.log(lerp(lerp(z0, z1, smoother(t)), zm, b)); Vs[f] = lerp(1, VS, lerp(lerp(i ? cityK(i - 1) : k, cityK(i), smoother(t)), k, b));
     const lat = 20 + p[1] / 105, north = smooth(23, 27.5, lat);
     Pt[f] = lerp(54, 47, smooth(150, 900, wm) * b) + 9 * north + (l.d < 130 ? 3 : 0);
     B[f] = 26 * Math.sin(hd) * (1 - 0.55 * north) + 5 * Math.sin(f / 190);
   }
   for (let f = END; f < n1; f++) { const u = smoother((f - END) / 190); X[f] = lerp(X[f], fin[0], u); Y[f] = lerp(Y[f], fin[1], u); W[f] = lerp(W[f], Math.log(3150), u) - 0.03 * smooth(150, 480, f - END); Pt[f] = lerp(Pt[f], 24, u); B[f] = lerp(B[f], -7 + 9 * (f - END) / OUTRO, u); }
-  const o = { x: gauss(X, 9), y: gauss(Y, 9), w: gauss(W, 13), b: gauss(B, 30), p: gauss(Pt, 26), hx: gauss(HX, 5), hy: gauss(HY, 5) };
+  const o = { x: gauss(X, 9), y: gauss(Y, 9), w: gauss(W, ZL === 6 ? 18 : 13), b: gauss(B, 30), p: gauss(Pt, 26), hx: gauss(HX, 5), hy: gauss(HY, 5), v: gauss(Vs, 13) };
   // hook: dive from space on to Mangalore, blended into the smoothed path
   const c0 = proj([79.5, 21]);
   for (let f = 0; f < INTRO + 20; f++) {
